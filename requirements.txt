@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+pydantic
+requests
+urllib3
+websocket-client
+PyQt6
+cryptography
+yt-dlp
+pyinstaller
+pytest
+httpx
+

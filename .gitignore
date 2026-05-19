@@ -1,0 +1,24 @@
+# Python/cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Build outputs
+build/
+*.spec.bak
+
+# Runtime payloads are installed or packaged separately.
+server/runtime/
+server/data/
+
+# Secrets and local machine state
+server/config/keys.txt
+server/cert/server.key
+server/cert/server.crt
+server/config/server.json
+
+# Temporary artifacts
+artifacts/sample-video.mp4
+artifacts/*.tmp
+
