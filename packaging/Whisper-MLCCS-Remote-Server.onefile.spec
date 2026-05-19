@@ -4,6 +4,7 @@ from pathlib import Path
 
 
 PROJECT_DIR = Path(SPECPATH).resolve().parents[0]
+ICON_PATH = PROJECT_DIR / "resources" / "logo" / "MLCCS_audio_cloud_logo.ico"
 
 a = Analysis(
     [str(PROJECT_DIR / "whisper_mlccs_remote" / "server" / "cli.py")],
@@ -27,6 +28,7 @@ exe = EXE(
     a.datas,
     [],
     name="Whisper-MLCCS-Remote-Server",
+    icon=str(ICON_PATH) if ICON_PATH.exists() else None,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -34,4 +36,3 @@ exe = EXE(
     console=True,
     disable_windowed_traceback=False,
 )
-

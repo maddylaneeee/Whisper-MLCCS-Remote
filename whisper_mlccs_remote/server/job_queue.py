@@ -224,6 +224,19 @@ class JobManager:
             raise KeyError(f"Unknown job: {job_id}")
         return job
 
+    def service_status(self) -> dict[str, Any]:
+        running = [job for job in self.jobs.values() if job.status == "running"]
+        queued = [job for job in self.jobs.values() if job.status == "queued"]
+        uploading = [job for job in self.jobs.values() if job.status == "uploading"]
+        return {
+            "state": "busy" if running or queued else "idle",
+            "busy": bool(running or queued),
+            "running": len(running),
+            "queued": len(queued),
+            "uploading": len(uploading),
+            "active_job_id": running[0].id if running else "",
+        }
+
     async def publish(self, job: Job, event_type: str, **payload: Any) -> None:
         event = {"type": event_type, "job_id": job.id, "time": time.time(), **payload}
         for queue in list(job.subscribers):

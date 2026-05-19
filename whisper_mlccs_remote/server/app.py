@@ -69,7 +69,12 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             "ok": True,
             "service": "Whisper-MLCCS-Remote",
             "auth_configured": bool(load_key_hashes(server_config.key_file)),
+            "status": manager.service_status()["state"],
         }
+
+    @app.get("/api/status", dependencies=[Depends(require_auth)])
+    async def service_status() -> dict[str, Any]:
+        return manager.service_status()
 
     @app.get("/api/models", dependencies=[Depends(require_auth)])
     async def models() -> dict[str, Any]:
@@ -172,4 +177,3 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
             manager.unsubscribe(job_id, queue)
 
     return app
-

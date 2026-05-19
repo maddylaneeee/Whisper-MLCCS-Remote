@@ -5,7 +5,13 @@ from pathlib import Path
 
 PROJECT_DIR = Path(SPECPATH).resolve().parents[0]
 FFMPEG_PATH = PROJECT_DIR / "server" / "runtime" / "bin" / "ffmpeg.exe"
-DATAS = [(str(FFMPEG_PATH), "bin")] if FFMPEG_PATH.exists() else []
+LOGO_DIR = PROJECT_DIR / "resources" / "logo"
+ICON_PATH = LOGO_DIR / "MLCCS_audio_cloud_logo.ico"
+DATAS = []
+if FFMPEG_PATH.exists():
+    DATAS.append((str(FFMPEG_PATH), "bin"))
+if LOGO_DIR.exists():
+    DATAS.append((str(LOGO_DIR), "resources/logo"))
 
 a = Analysis(
     [str(PROJECT_DIR / "whisper_mlccs_remote" / "client" / "app.py")],
@@ -29,6 +35,7 @@ exe = EXE(
     a.datas,
     [],
     name="Whisper-MLCCS-Remote-Client",
+    icon=str(ICON_PATH) if ICON_PATH.exists() else None,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

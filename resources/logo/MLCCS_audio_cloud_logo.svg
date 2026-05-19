@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="cloud" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4DCBF8"/><stop offset="1" stop-color="#22B5E2"/></linearGradient>
+    <linearGradient id="arrow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFCC26"/><stop offset="1" stop-color="#FF9100"/></linearGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#005878" flood-opacity="0.14"/></filter>
+  </defs>
+  <g transform="translate(62 226) scale(0.90725806) translate(-31 -102)">
+    <path d="M240 630 C160 630 118 570 122 498 C128 410 210 352 296 370 C324 252 420 180 528 180 C637 180 733 252 762 370 C848 352 926 410 932 498 C937 570 888 630 810 630 L240 630 Z" fill="#CFF7FF" fill-opacity="0.20"/>
+    <path d="M240 630 C160 630 118 570 122 498 C128 410 210 352 296 370 C324 252 420 180 528 180 C637 180 733 252 762 370 C848 352 926 410 932 498 C937 570 888 630 810 630 L240 630 Z" fill="none" stroke="url(#cloud)" stroke-width="76" stroke-linecap="round" stroke-linejoin="round"/>
+    <g filter="url(#softShadow)">
+      <g stroke="#fff" stroke-width="12" stroke-linejoin="round">
+        <rect x="337" y="592" width="46" height="70" rx="23" fill="#FF128F"/>
+        <rect x="413" y="550" width="46" height="112" rx="23" fill="#FF2FBE"/>
+        <rect x="489" y="508" width="46" height="154" rx="23" fill="#1CD6D3"/>
+        <rect x="565" y="550" width="46" height="112" rx="23" fill="#15C2E8"/>
+        <rect x="641" y="592" width="46" height="70" rx="23" fill="#37BEEA"/>
+      </g>
+      <path d="M512 515 L512 300 M400 370 L512 258 L624 370" stroke="url(#arrow)" stroke-width="70" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </g>
+  </g>
+</svg>

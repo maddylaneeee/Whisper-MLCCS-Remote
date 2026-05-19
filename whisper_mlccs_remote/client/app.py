@@ -19,7 +19,7 @@ import websocket
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 from PyQt6.QtCore import QSize, QThread, Qt, pyqtSignal
-from PyQt6.QtGui import QDragEnterEvent, QDropEvent, QFont
+from PyQt6.QtGui import QDragEnterEvent, QDropEvent, QFont, QIcon, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -56,6 +56,83 @@ from whisper_mlccs_remote.client.settings import load_settings, save_settings
 
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+
+def resource_path(*parts: str) -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent)).joinpath(*parts)
+    return Path(__file__).resolve().parents[2].joinpath(*parts)
+
+
+def format_key_for_display(value: str) -> str:
+    compact = "".join(ch for ch in (value or "").upper() if "A" <= ch <= "Z")[:25]
+    return "-".join(compact[index:index + 5] for index in range(0, len(compact), 5))
+
+
+def bind_key_formatter(line_edit: QLineEdit) -> None:
+    state = {"busy": False}
+
+    def _format(text: str) -> None:
+        if state["busy"]:
+            return
+        formatted = format_key_for_display(text)
+        if formatted == text:
+            return
+        state["busy"] = True
+        cursor = len(formatted)
+        line_edit.setText(formatted)
+        line_edit.setCursorPosition(cursor)
+        state["busy"] = False
+
+    line_edit.textEdited.connect(_format)
+
+
+class ServerRow(QWidget):
+    changed = pyqtSignal()
+    testRequested = pyqtSignal(object)
+    removeRequested = pyqtSignal(object)
+    moveUpRequested = pyqtSignal(object)
+    moveDownRequested = pyqtSignal(object)
+
+    def __init__(self, server_url: str = "", key_value: str = "") -> None:
+        super().__init__()
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        self.server_edit = QLineEdit(server_url or "https://127.0.0.1:8765")
+        self.server_edit.setPlaceholderText("https://192.168.0.9:8765")
+        self.key_edit = QLineEdit(format_key_for_display(key_value))
+        self.key_edit.setPlaceholderText("XXXXX-XXXXX-XXXXX-XXXXX-XXXXX")
+        self.key_edit.setEchoMode(QLineEdit.EchoMode.Normal)
+        bind_key_formatter(self.key_edit)
+        self.status_label = QLabel("未测试")
+        self.status_label.setMinimumWidth(78)
+        test_btn = QPushButton("测试")
+        up_btn = QPushButton("↑")
+        down_btn = QPushButton("↓")
+        remove_btn = QPushButton("删除")
+        for button in (up_btn, down_btn):
+            button.setFixedWidth(34)
+        layout.addWidget(self.server_edit, 3)
+        layout.addWidget(self.key_edit, 3)
+        layout.addWidget(self.status_label, 1)
+        layout.addWidget(test_btn)
+        layout.addWidget(up_btn)
+        layout.addWidget(down_btn)
+        layout.addWidget(remove_btn)
+        self.server_edit.textEdited.connect(self.changed)
+        self.key_edit.textEdited.connect(self.changed)
+        test_btn.clicked.connect(lambda: self.testRequested.emit(self))
+        remove_btn.clicked.connect(lambda: self.removeRequested.emit(self))
+        up_btn.clicked.connect(lambda: self.moveUpRequested.emit(self))
+        down_btn.clicked.connect(lambda: self.moveDownRequested.emit(self))
+
+    def payload(self) -> dict[str, str]:
+        return {"server_url": self.server_edit.text().strip(), "key": self.key_edit.text().strip()}
+
+    def set_payload(self, payload: dict[str, str]) -> None:
+        self.server_edit.setText(payload.get("server_url", ""))
+        self.key_edit.setText(format_key_for_display(payload.get("key", "")))
 
 
 class DropZone(QLabel):
@@ -403,6 +480,9 @@ class MainWindow(QMainWindow):
         self.media_path = ""
         self.pinned_fingerprint = self.settings.get("pinned_fingerprint")
         self.setWindowTitle("Whisper-MLCCS-Remote")
+        icon_path = resource_path("resources", "logo", "MLCCS_audio_cloud_logo.ico")
+        if icon_path.exists():
+            self.setWindowIcon(QIcon(str(icon_path)))
         self.resize(1160, 820)
         self._build_ui()
         self._load_settings_into_ui()
@@ -425,6 +505,10 @@ class MainWindow(QMainWindow):
                 background: #fbfdff; color: #12263a; border: 1px solid #c8d5e2; border-radius: 6px; padding: 6px;
             }
             QComboBox QAbstractItemView { background: #ffffff; color: #12263a; selection-background-color: #d7ebff; }
+            QCheckBox { color: #12263a; spacing: 8px; background: transparent; }
+            QCheckBox::indicator { width: 16px; height: 16px; }
+            QCheckBox::indicator:unchecked { background: #ffffff; border: 1px solid #9fb2c5; border-radius: 4px; }
+            QCheckBox::indicator:checked { background: #4db6c2; border: 1px solid #2b8791; border-radius: 4px; }
             QPushButton { background: #255f99; color: white; border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 600; }
             QPushButton:hover { background: #1f527f; }
             QPushButton:disabled { background: #9badbd; }
@@ -445,6 +529,11 @@ class MainWindow(QMainWindow):
         )
         header_layout = QHBoxLayout(header)
         header_layout.setContentsMargins(16, 12, 16, 12)
+        logo_path = resource_path("resources", "logo", "MLCCS_audio_cloud_logo_64.png")
+        if logo_path.exists():
+            logo = QLabel()
+            logo.setPixmap(QPixmap(str(logo_path)).scaled(48, 48, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            header_layout.addWidget(logo)
         title_col = QVBoxLayout()
         title = QLabel("Whisper-MLCCS-Remote")
         title.setStyleSheet("font-size: 22px; font-weight: 700;")
@@ -466,7 +555,8 @@ class MainWindow(QMainWindow):
         self.server_url.setPlaceholderText("可填写多个地址，用逗号分隔；失败时会按顺序尝试")
         self.key_input = QLineEdit()
         self.key_input.setPlaceholderText("XXXXX-XXXXX-XXXXX-XXXXX-XXXXX")
-        self.key_input.setEchoMode(QLineEdit.EchoMode.Password)
+        self.key_input.setEchoMode(QLineEdit.EchoMode.Normal)
+        bind_key_formatter(self.key_input)
         self.ui_language = QComboBox()
         self.ui_language.addItems(["中文", "English"])
         self.test_btn = QPushButton("测试连接")
@@ -520,6 +610,8 @@ class MainWindow(QMainWindow):
         left_layout.addStretch()
 
         self.tabs = QTabWidget()
+        self.link_rows: list[ServerRow] = []
+        self._build_links_tab()
         self._build_basic_tab()
         self._build_output_tab()
         self._build_performance_tab()
@@ -555,6 +647,136 @@ class MainWindow(QMainWindow):
         box = QVBoxLayout(tab)
         box.addWidget(scroll)
         return tab, form
+
+    def _build_links_tab(self) -> None:
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.setContentsMargins(12, 12, 12, 12)
+        intro = QLabel("按优先级配置服务端。开始任务时会从上到下测试，选择第一个认证成功且空闲的服务端。")
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        header = QHBoxLayout()
+        for text, stretch in (("服务器 IP/端口", 3), ("密钥", 3), ("状态", 1), ("操作", 2)):
+            label = QLabel(text)
+            label.setStyleSheet("font-weight: 600; color: #35546f;")
+            header.addWidget(label, stretch)
+        layout.addLayout(header)
+        self.links_container = QWidget()
+        self.links_layout = QVBoxLayout(self.links_container)
+        self.links_layout.setContentsMargins(0, 0, 0, 0)
+        self.links_layout.setSpacing(8)
+        layout.addWidget(self.links_container)
+        buttons = QHBoxLayout()
+        add_btn = QPushButton("新增服务端")
+        save_btn = QPushButton("保存列表")
+        test_all_btn = QPushButton("测试全部")
+        add_btn.clicked.connect(lambda: self.add_server_row())
+        save_btn.clicked.connect(self._save_ui_settings)
+        test_all_btn.clicked.connect(self.test_all_servers)
+        buttons.addWidget(add_btn)
+        buttons.addWidget(save_btn)
+        buttons.addWidget(test_all_btn)
+        buttons.addStretch()
+        layout.addLayout(buttons)
+        layout.addStretch()
+        self.tabs.addTab(tab, "链接")
+
+    def add_server_row(self, server_url: str = "", key_value: str = "") -> ServerRow:
+        row = ServerRow(server_url, key_value)
+        row.changed.connect(self._save_ui_settings)
+        row.testRequested.connect(self.test_server_row)
+        row.removeRequested.connect(self.remove_server_row)
+        row.moveUpRequested.connect(lambda r: self.move_server_row(r, -1))
+        row.moveDownRequested.connect(lambda r: self.move_server_row(r, 1))
+        self.link_rows.append(row)
+        self.links_layout.addWidget(row)
+        return row
+
+    def remove_server_row(self, row: ServerRow) -> None:
+        if len(self.link_rows) <= 1:
+            row.server_edit.clear()
+            row.key_edit.clear()
+            row.status_label.setText("未测试")
+        elif row in self.link_rows:
+            self.link_rows.remove(row)
+            row.setParent(None)
+            row.deleteLater()
+        self._save_ui_settings()
+
+    def move_server_row(self, row: ServerRow, delta: int) -> None:
+        if row not in self.link_rows:
+            return
+        old = self.link_rows.index(row)
+        new = max(0, min(len(self.link_rows) - 1, old + delta))
+        if old == new:
+            return
+        self.link_rows.pop(old)
+        self.link_rows.insert(new, row)
+        self.links_layout.removeWidget(row)
+        self.links_layout.insertWidget(new, row)
+        self._save_ui_settings()
+
+    def server_entries(self) -> list[dict[str, str]]:
+        entries = [row.payload() for row in getattr(self, "link_rows", [])]
+        entries = [entry for entry in entries if entry.get("server_url") or entry.get("key")]
+        if not entries:
+            entries = [{"server_url": self.server_url.text().strip(), "key": self.key_input.text().strip()}]
+        return entries
+
+    def test_server_row(self, row: ServerRow) -> None:
+        try:
+            status = self.query_server_status(row.payload())
+            row.status_label.setText("空闲" if not status.get("busy") else "忙碌")
+            row.status_label.setStyleSheet("color: #1f7a4d;" if not status.get("busy") else "color: #9a5a00;")
+        except Exception as exc:
+            row.status_label.setText("失败")
+            row.status_label.setStyleSheet("color: #b42318;")
+            QMessageBox.warning(self, "测试失败", str(exc))
+
+    def test_all_servers(self) -> None:
+        for row in self.link_rows:
+            try:
+                status = self.query_server_status(row.payload())
+                row.status_label.setText("空闲" if not status.get("busy") else "忙碌")
+                row.status_label.setStyleSheet("color: #1f7a4d;" if not status.get("busy") else "color: #9a5a00;")
+            except Exception:
+                row.status_label.setText("失败")
+                row.status_label.setStyleSheet("color: #b42318;")
+
+    def query_server_status(self, entry: dict[str, str]) -> dict:
+        server_url = (entry.get("server_url") or "").strip().rstrip("/")
+        if not server_url:
+            raise RuntimeError("服务端地址为空。")
+        key_value = normalize_key(entry.get("key") or "")
+        session = requests.Session()
+        response = session.get(
+            f"{server_url}/api/status",
+            headers={AUTH_HEADER: key_hash(key_value)},
+            verify=False,
+            timeout=8,
+        )
+        response.raise_for_status()
+        return response.json()
+
+    def choose_idle_server(self) -> tuple[str, str]:
+        failures: list[str] = []
+        for row in self.link_rows:
+            entry = row.payload()
+            if not entry.get("server_url") or not entry.get("key"):
+                continue
+            try:
+                status = self.query_server_status(entry)
+                row.status_label.setText("空闲" if not status.get("busy") else "忙碌")
+                row.status_label.setStyleSheet("color: #1f7a4d;" if not status.get("busy") else "color: #9a5a00;")
+                if not status.get("busy"):
+                    self.server_url.setText(entry["server_url"].strip().rstrip("/"))
+                    self.key_input.setText(format_key_for_display(entry["key"]))
+                    return self.server_url.text(), self.key_input.text()
+            except Exception as exc:
+                row.status_label.setText("失败")
+                row.status_label.setStyleSheet("color: #b42318;")
+                failures.append(f"{entry.get('server_url')}: {exc}")
+        raise RuntimeError("没有找到空闲服务端。\n" + "\n".join(failures[-3:]))
 
     def _build_basic_tab(self) -> None:
         tab, form = self._scroll_tab()
@@ -767,19 +989,13 @@ class MainWindow(QMainWindow):
         if not self.media_path or not Path(self.media_path).exists():
             QMessageBox.warning(self, "文件", "请选择要转写的音频/视频文件。")
             return False
-        try:
-            normalize_key(self.key_input.text())
-        except KeyFormatError as exc:
-            QMessageBox.warning(self, "密钥", str(exc))
-            return False
         return True
 
     def test_connection(self) -> None:
         try:
-            fingerprint = self._check_cert_pin()
-            response = requests.get(f"{self.server_url.text().rstrip('/')}/health", verify=False, timeout=10)
-            response.raise_for_status()
-            self.status_label.setText(f"连接成功，证书指纹: {fingerprint}")
+            entry = {"server_url": self.server_url.text().strip(), "key": self.key_input.text().strip()}
+            status = self.query_server_status(entry)
+            self.status_label.setText(f"连接成功: {'空闲' if not status.get('busy') else '忙碌'}")
             self._save_ui_settings()
         except Exception as exc:
             QMessageBox.warning(self, "连接失败", str(exc))
@@ -800,6 +1016,11 @@ class MainWindow(QMainWindow):
     def start_job(self) -> None:
         if not self.validate_inputs():
             return
+        try:
+            selected_server, selected_key = self.choose_idle_server()
+        except Exception as exc:
+            QMessageBox.warning(self, "没有可用服务端", str(exc))
+            return
         fingerprint = self._check_cert_pin()
         self._save_ui_settings()
         self.output.clear()
@@ -807,8 +1028,8 @@ class MainWindow(QMainWindow):
         self.start_btn.setEnabled(False)
         self.cancel_btn.setEnabled(True)
         self.worker = UploadWorker(
-            self.server_url.text().rstrip("/"),
-            self.key_input.text(),
+            selected_server.rstrip("/"),
+            selected_key,
             self.media_path,
             self.collect_options(),
             fingerprint,
@@ -858,15 +1079,23 @@ class MainWindow(QMainWindow):
             "key": self.key_input.text(),
             "pinned_fingerprint": self.pinned_fingerprint,
             "ui_language": self.ui_language.currentText(),
+            "servers": self.server_entries(),
         }
         save_settings(payload)
 
     def _load_settings_into_ui(self) -> None:
         self.server_url.setText(self.settings.get("server_url", self.server_url.text()))
-        self.key_input.setText(self.settings.get("key", ""))
+        self.key_input.setText(format_key_for_display(self.settings.get("key", "")))
         index = self.ui_language.findText(self.settings.get("ui_language", "中文"))
         if index >= 0:
             self.ui_language.setCurrentIndex(index)
+        servers = self.settings.get("servers") or []
+        if not servers:
+            servers = [{"server_url": self.server_url.text(), "key": self.key_input.text()}]
+        for entry in servers:
+            self.add_server_row(entry.get("server_url", ""), entry.get("key", ""))
+        if not self.link_rows:
+            self.add_server_row(self.server_url.text(), self.key_input.text())
 
     def closeEvent(self, event) -> None:
         self._save_ui_settings()
